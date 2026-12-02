@@ -49,11 +49,26 @@ local MangaReader = {
 --- @field state_viewer boolean The viewer set by user?
 --- @field on_close_book_callback? fun(Chapter): nil Function to be called when the user closes the manga reader.
 
+-- the relay clears a status it has not heard about for 15 minutes, so keep it alive while reading
+local DISCORD_HEARTBEAT_SECONDS = 300
+
+local function discordHeartbeat()
+  if MangaReader.discord_presence ~= nil then
+    -- the backend may already be stopped (auto-stop); Discord status is never worth an error
+    pcall(Backend.setDiscordPresence, MangaReader.discord_presence)
+    UIManager:scheduleIn(DISCORD_HEARTBEAT_SECONDS, discordHeartbeat)
+  end
+end
+
 --- Displays the file located in `path` in the KOReader's reader.
 --- If a file is already being displayed, it will be replaced.
 ---
 --- @param options MangaReaderOptions
 function MangaReader:show(options)
+  UIManager:unschedule(discordHeartbeat)
+  self.discord_presence = options.discord_presence
+  discordHeartbeat()
+
   self.on_return_callback = options.on_return_callback
   self.on_end_of_book_callback = options.on_end_of_book_callback
   self.on_beginning_of_book_callback = options.on_beginning_of_book_callback
@@ -357,6 +372,12 @@ function MangaReader:onReaderUiCloseWidget()
 
   if self.on_close_book_callback ~= nil then
     self.on_close_book_callback(self.chapter)
+  end
+
+  UIManager:unschedule(discordHeartbeat)
+  if self.discord_presence ~= nil then
+    self.discord_presence = nil
+    pcall(Backend.setDiscordPresence, nil)
   end
 
   self.is_showing = false

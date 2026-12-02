@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b2350"/>
+      <stop offset="1" stop-color="#14112a"/>
+    </linearGradient>
+    <clipPath id="screen"><rect x="282" y="214" width="460" height="596" rx="18"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="220" fill="url(#bg)"/>
+  <!-- e-reader body -->
+  <rect x="242" y="164" width="540" height="716" rx="64" fill="#f4efe3"/>
+  <rect x="242" y="164" width="540" height="716" rx="64" fill="none" stroke="#0e0c1d" stroke-width="10" opacity=".25"/>
+  <!-- screen: a manga page -->
+  <g clip-path="url(#screen)">
+    <rect x="282" y="214" width="460" height="596" fill="#fbf9f3"/>
+    <!-- speed lines behind the hero panel -->
+    <g stroke="#1a1730" stroke-width="7" stroke-linecap="round" opacity=".9">
+      <line x1="512" y1="512" x2="282" y2="214"/><line x1="512" y1="512" x2="400" y2="214"/>
+      <line x1="512" y1="512" x2="742" y2="214"/><line x1="512" y1="512" x2="624" y2="214"/>
+      <line x1="512" y1="512" x2="282" y2="380"/><line x1="512" y1="512" x2="742" y2="380"/>
+    </g>
+    <!-- panel gutters (diagonal manga cut) -->
+    <path d="M282 400 L742 330" stroke="#14112a" stroke-width="22"/>
+    <path d="M282 640 L742 700" stroke="#14112a" stroke-width="22"/>
+    <path d="M520 640 L470 810" stroke="#14112a" stroke-width="22"/>
+    <!-- hero panel -->
+    <path d="M282 411 L742 341 L742 689 L282 629 Z" fill="#ff5c8a"/>
+    <text x="512" y="600" text-anchor="middle" font-family="IPAGothic" font-weight="700"
+          font-size="300" fill="#fbf9f3" stroke="#14112a" stroke-width="14" paint-order="stroke">楽</text>
+    <!-- lower panels: halftone dots -->
+    <g fill="#1a1730" opacity=".55">
+      <circle cx="320" cy="690" r="9"/><circle cx="360" cy="690" r="9"/><circle cx="400" cy="690" r="9"/><circle cx="440" cy="690" r="9"/>
+      <circle cx="340" cy="730" r="9"/><circle cx="380" cy="730" r="9"/><circle cx="420" cy="730" r="9"/>
+      <circle cx="320" cy="770" r="9"/><circle cx="360" cy="770" r="9"/><circle cx="400" cy="770" r="9"/>
+    </g>
+    <rect x="560" y="730" width="140" height="18" rx="9" fill="#1a1730" opacity=".7"/>
+    <rect x="560" y="765" width="100" height="18" rx="9" fill="#1a1730" opacity=".7"/>
+  </g>
+  <rect x="282" y="214" width="460" height="596" rx="18" fill="none" stroke="#14112a" stroke-width="10"/>
+  <!-- page-turn button -->
+  <rect x="452" y="832" width="120" height="16" rx="8" fill="#14112a" opacity=".35"/>
+</svg>

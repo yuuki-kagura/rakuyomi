@@ -93,6 +93,8 @@ pub struct UpdateableSettings {
     #[serde(default, deserialize_with = "deserialize_chat_id")]
     cookie_sync_chat_id: Option<i64>,
     proxy_url: Option<String>,
+    #[serde(default)]
+    discord_presence_url: Option<String>,
     oauth_server_url: String,
     #[serde(default)]
     chapter_title_format: ChapterTitleFormat,
@@ -161,6 +163,10 @@ impl UpdateableSettings {
                 Some(trimmed.to_string())
             }
         });
+        settings.discord_presence_url = self
+            .discord_presence_url
+            .map(|s| s.trim().trim_end_matches('/').to_string())
+            .filter(|s| !s.is_empty());
         settings.oauth_server_url = self.oauth_server_url;
         settings.chapter_title_format = self.chapter_title_format;
         settings.delete_downloaded_on_remove = self.delete_downloaded_on_remove;
@@ -202,6 +208,7 @@ impl From<&Settings> for UpdateableSettings {
             cookie_sync_device_name: value.cookie_sync_device_name.clone(),
             cookie_sync_chat_id: value.cookie_sync_chat_id,
             proxy_url: value.proxy_url.clone(),
+            discord_presence_url: value.discord_presence_url.clone(),
             oauth_server_url: value.oauth_server_url.clone(),
             chapter_title_format: value.chapter_title_format,
             delete_downloaded_on_remove: value.delete_downloaded_on_remove,

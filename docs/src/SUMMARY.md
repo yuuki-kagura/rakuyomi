@@ -10,6 +10,7 @@
 - [Quickstart](./user-guide/quickstart.md)
 - [Reader Recommended Settings](./user-guide/reader-recommended-settings/README.md)
 - [Offline Mode](./user-guide/offline-mode.md)
+- [Discord Status](./user-guide/discord-status.md)
 
 # Contributing
 

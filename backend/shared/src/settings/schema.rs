@@ -290,6 +290,11 @@ pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proxy_url: Option<String>,
 
+    /// URL of the Discord presence relay running on the user's computer,
+    /// e.g. `http://192.168.1.20:6473`. `None` disables Discord status.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub discord_presence_url: Option<String>,
+
     /// OAuth bridge server URL (Telegram Bot Deno server) for tracking sign-in.
     #[serde(default = "default_oauth_server_url")]
     pub oauth_server_url: String,
