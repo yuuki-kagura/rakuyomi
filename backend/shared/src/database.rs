@@ -28,7 +28,7 @@ use crate::{
 
 pub struct Database {
     pub filename: PathBuf,
-    pool: Arc<RwLock<Pool<Sqlite>>>,
+    pub(crate) pool: Arc<RwLock<Pool<Sqlite>>>,
 }
 
 impl Clone for Database {
@@ -243,7 +243,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -317,7 +317,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -391,7 +391,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -416,7 +416,7 @@ impl Database {
                         AND (ms.preferred_scanlator IS NULL OR ci.scanlator = ms.preferred_scanlator OR ci.scanlator IS NULL)
                         AND ci.chapter_number > COALESCE(lr.last_read_chapter, -1)
                     GROUP BY ml.source_id, ml.manga_id, lti.last_read_time
-                    ORDER BY mi.title COLLATE NOCASE ASC
+                    ORDER BY COALESCE(ms.custom_title, mi.title) COLLATE NOCASE ASC
                     "#
                 )
                 .fetch_all(&*self.pool.read().await)
@@ -465,7 +465,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -490,7 +490,7 @@ impl Database {
                         AND (ms.preferred_scanlator IS NULL OR ci.scanlator = ms.preferred_scanlator OR ci.scanlator IS NULL)
                         AND ci.chapter_number > COALESCE(lr.last_read_chapter, -1)
                     GROUP BY ml.source_id, ml.manga_id, lti.last_read_time
-                    ORDER BY mi.title COLLATE NOCASE DESC
+                    ORDER BY COALESCE(ms.custom_title, mi.title) COLLATE NOCASE DESC
                     "#
                 )
                 .fetch_all(&*self.pool.read().await)
@@ -539,7 +539,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -613,7 +613,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -687,7 +687,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -761,7 +761,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -835,7 +835,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -860,7 +860,7 @@ impl Database {
                         AND (ms.preferred_scanlator IS NULL OR ci.scanlator = ms.preferred_scanlator OR ci.scanlator IS NULL)
                         AND ci.chapter_number > COALESCE(lr.last_read_chapter, -1)
                     GROUP BY ml.source_id, ml.manga_id, lti.last_read_time
-                    ORDER BY ml.source_id COLLATE NOCASE ASC, mi.title COLLATE NOCASE ASC
+                    ORDER BY ml.source_id COLLATE NOCASE ASC, COALESCE(ms.custom_title, mi.title) COLLATE NOCASE ASC
                     "#
                 )
                 .fetch_all(&*self.pool.read().await)
@@ -909,7 +909,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -934,7 +934,7 @@ impl Database {
                         AND (ms.preferred_scanlator IS NULL OR ci.scanlator = ms.preferred_scanlator OR ci.scanlator IS NULL)
                         AND ci.chapter_number > COALESCE(lr.last_read_chapter, -1)
                     GROUP BY ml.source_id, ml.manga_id, lti.last_read_time
-                    ORDER BY ml.source_id COLLATE NOCASE DESC, mi.title COLLATE NOCASE DESC
+                    ORDER BY ml.source_id COLLATE NOCASE DESC, COALESCE(ms.custom_title, mi.title) COLLATE NOCASE DESC
                     "#
                 )
                 .fetch_all(&*self.pool.read().await)
@@ -1743,6 +1743,33 @@ impl Database {
         Ok(())
     }
 
+    /// Sets the library title of a manga in `manga_state`. `None` clears it,
+    /// so the source's title is shown again.
+    pub async fn upsert_manga_custom_title(
+        &self,
+        manga_id: &MangaId,
+        custom_title: Option<&str>,
+    ) -> Result<()> {
+        let source_id = manga_id.source_id().value();
+        let manga_id = manga_id.value();
+
+        sqlx::query!(
+            r#"
+                INSERT INTO manga_state (source_id, manga_id, custom_title)
+                VALUES (?1, ?2, ?3)
+                ON CONFLICT DO UPDATE SET
+                    custom_title = excluded.custom_title
+            "#,
+            source_id,
+            manga_id,
+            custom_title,
+        )
+        .execute(&*self.pool.read().await)
+        .await?;
+
+        Ok(())
+    }
+
     pub async fn find_chapter_state(&self, chapter_id: &ChapterId) -> Result<Option<ChapterState>> {
         let source_id = chapter_id.source_id().value();
         let manga_id = chapter_id.manga_id().value();
@@ -2089,7 +2116,7 @@ impl Database {
                 n.source_id,
                 n.manga_id,
                 n.chapter_id,
-                mi.title AS manga_title,
+                COALESCE(ms.custom_title, mi.title) AS manga_title,
                 md.cover_url AS manga_cover,
                 md.status AS manga_status,
                 ci.title AS chapter_title,
@@ -2099,6 +2126,8 @@ impl Database {
                 notifications n
             LEFT JOIN manga_informations mi
                 ON mi.manga_id = n.manga_id AND mi.source_id = n.source_id
+            LEFT JOIN manga_state ms
+                ON ms.manga_id = n.manga_id AND ms.source_id = n.source_id
             LEFT JOIN manga_details md
                 ON md.id = n.manga_id AND md.source_id = n.source_id
             LEFT JOIN chapter_informations ci
@@ -2504,7 +2533,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -2580,7 +2609,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -2656,7 +2685,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -2682,7 +2711,7 @@ impl Database {
                         AND ci.chapter_number > COALESCE(lr.last_read_chapter, -1)
                     WHERE pm.playlist_id = ?1
                     GROUP BY pm.source_id, pm.manga_id, lti.last_read_time
-                    ORDER BY mi.title COLLATE NOCASE ASC
+                    ORDER BY COALESCE(ms.custom_title, mi.title) COLLATE NOCASE ASC
                     "#,
                     playlist_id
                 )
@@ -2732,7 +2761,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -2758,7 +2787,7 @@ impl Database {
                         AND ci.chapter_number > COALESCE(lr.last_read_chapter, -1)
                     WHERE pm.playlist_id = ?1
                     GROUP BY pm.source_id, pm.manga_id, lti.last_read_time
-                    ORDER BY mi.title COLLATE NOCASE DESC
+                    ORDER BY COALESCE(ms.custom_title, mi.title) COLLATE NOCASE DESC
                     "#,
                     playlist_id
                 )
@@ -2808,7 +2837,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -2884,7 +2913,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -2960,7 +2989,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -3036,7 +3065,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -3112,7 +3141,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -3138,7 +3167,7 @@ impl Database {
                         AND ci.chapter_number > COALESCE(lr.last_read_chapter, -1)
                     WHERE pm.playlist_id = ?1
                     GROUP BY pm.source_id, pm.manga_id, lti.last_read_time
-                    ORDER BY pm.source_id COLLATE NOCASE ASC, mi.title COLLATE NOCASE ASC
+                    ORDER BY pm.source_id COLLATE NOCASE ASC, COALESCE(ms.custom_title, mi.title) COLLATE NOCASE ASC
                     "#,
                     playlist_id
                 )
@@ -3188,7 +3217,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        mi.title,
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -3214,7 +3243,7 @@ impl Database {
                         AND ci.chapter_number > COALESCE(lr.last_read_chapter, -1)
                     WHERE pm.playlist_id = ?1
                     GROUP BY pm.source_id, pm.manga_id, lti.last_read_time
-                    ORDER BY pm.source_id COLLATE NOCASE DESC, mi.title COLLATE NOCASE DESC
+                    ORDER BY pm.source_id COLLATE NOCASE DESC, COALESCE(ms.custom_title, mi.title) COLLATE NOCASE DESC
                     "#,
                     playlist_id
                 )

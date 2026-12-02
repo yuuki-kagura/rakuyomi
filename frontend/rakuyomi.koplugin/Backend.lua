@@ -947,6 +947,21 @@ function Backend.setViewer(source_id, manga_id, viewer)
   })
 end
 
+--- Sets the title shown for a manga in the library. An empty title restores the source's title.
+---@param source_id string
+---@param manga_id string
+---@param title string|nil
+--- @return SuccessfulResponse<nil>|ErrorResponse
+function Backend.setCustomTitle(source_id, manga_id, title)
+  return Backend.requestJson({
+    path = "/mangas/" .. source_id .. "/" .. util.urlEncode(manga_id) .. "/title",
+    method = "POST",
+    body = {
+      title = title
+    }
+  })
+end
+
 --- @alias ChapterSortingMode 'chapter_ascending'|'chapter_descending'
 --- @alias LibraryViewMode 'base' | 'cover' | 'grid'
 --- @alias SearchViewMode 'base' | 'cover' | 'grid'

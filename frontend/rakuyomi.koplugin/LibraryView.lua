@@ -542,6 +542,47 @@ function LibraryView:onPrimaryMenuChoice(item)
   end)
 end
 
+--- Lets the user change the title shown in the library. Saving an empty
+--- title restores the source's title.
+--- @private
+--- @param manga Manga
+function LibraryView:openRenameDialog(manga)
+  local dialog
+  dialog = InputDialog:new {
+    title = _("Rename"),
+    input = manga.title,
+    description = _("Leave empty to use the source's title."),
+    buttons = {
+      {
+        { text = _("Cancel"), id = "close", callback = function() UIManager:close(dialog) end },
+        {
+          text = _("Save"),
+          is_enter_default = true,
+          callback = function()
+            local title = dialog:getInputText()
+            if title:match("^%s*(.-)%s*$") == manga.title then
+              -- unchanged: saving would pin the current source title and hide later renames by the source
+              UIManager:close(dialog)
+              return
+            end
+            local response = Backend.setCustomTitle(manga.source.id, manga.id, title)
+            if response.type == 'ERROR' then
+              -- keep the dialog open so the typed title is not lost
+              ErrorDialog:show(response.message)
+              return
+            end
+            UIManager:close(dialog)
+            self:fetchAndShow(self.current_playlist, nil, { hideTopClose = self.hide_top_close })
+            UIManager:close(self)
+          end,
+        },
+      }
+    }
+  }
+  UIManager:show(dialog)
+  dialog:onShowKeyboard()
+end
+
 --- @private
 function LibraryView:onContextMenuChoice(item)
   --- @type Manga
@@ -611,6 +652,15 @@ function LibraryView:onContextMenuChoice(item)
           end)
         end
       }
+    },
+    {
+      {
+        text = _("Rename"),
+        callback = function()
+          UIManager:close(dialog_context_menu)
+          self:openRenameDialog(manga)
+        end,
+      },
     },
     {
       {
