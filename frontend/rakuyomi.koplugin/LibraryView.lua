@@ -551,8 +551,52 @@ function LibraryView:onContextMenuChoice(item)
   end
   local dialog_context_menu
 
-  local context_menu_buttons = {
+  -- most used first, removal last
+  local first_row = {
     {
+      text = Icons.FA_BOOK .. " " .. _("Continue Reading"),
+      callback = function()
+        UIManager:close(dialog_context_menu)
+        self:_handleContinueReading(manga)
+      end,
+    },
+  }
+  local tap_action = G_reader_settings:readSetting("rakuyomi_tap_manga_action", "chapter_list")
+  if tap_action == "continue_reading" then
+    -- tapping already continues reading, so offer the chapter list here
+    table.insert(first_row, {
+      text = Icons.FA_LIST .. " " .. _("List chapters"),
+      callback = function()
+        local onReturnCallback = function()
+          self:fetchAndShow(self.current_playlist, nil, { hideTopClose = self.hide_top_close })
+        end
+
+        Trapper:wrap(function()
+          if ChapterListing:fetchAndShow(manga, onReturnCallback, true) then
+            self:onClose(true)
+          end
+        end)
+      end
+    })
+  end
+
+  local context_menu_buttons = {
+    first_row,
+    {
+      {
+        text = Icons.INFO .. " " .. _("Details"),
+        callback = function()
+          UIManager:close(dialog_context_menu)
+
+          Trapper:wrap(function()
+            local onReturnCallback = function()
+              self:fetchAndShow(self.current_playlist, nil, { hideTopClose = self.hide_top_close })
+            end
+            MangaInfoWidget:fetchAndShow(manga, onReturnCallback)
+            UIManager:close(self)
+          end)
+        end
+      },
       {
         text = Icons.REFRESHING .. " " .. _("Refresh"),
         callback = function()
@@ -573,20 +617,6 @@ function LibraryView:onContextMenuChoice(item)
           UIManager:close(self)
         end
       },
-      {
-        text = Icons.INFO .. " " .. _("Details"),
-        callback = function()
-          UIManager:close(dialog_context_menu)
-
-          Trapper:wrap(function()
-            local onReturnCallback = function()
-              self:fetchAndShow(self.current_playlist, nil, { hideTopClose = self.hide_top_close })
-            end
-            MangaInfoWidget:fetchAndShow(manga, onReturnCallback)
-            UIManager:close(self)
-          end)
-        end
-      }
     },
     {
       {
@@ -610,15 +640,6 @@ function LibraryView:onContextMenuChoice(item)
             self:updateItems()
           end)
         end
-      }
-    },
-    {
-      {
-        text = _("Continue Reading"),
-        callback = function()
-          UIManager:close(dialog_context_menu)
-          self:_handleContinueReading(manga)
-        end,
       },
     },
     {
@@ -629,8 +650,6 @@ function LibraryView:onContextMenuChoice(item)
           TrackingMenu.openTrackingMenu(manga)
         end
       },
-    },
-    {
       {
         text = Icons.FA_PLUS .. " " .. _("Add to Playlist"),
         callback = function()
@@ -641,28 +660,10 @@ function LibraryView:onContextMenuChoice(item)
     },
   }
 
-  local tap_action = G_reader_settings:readSetting("rakuyomi_tap_manga_action", "chapter_list")
-  if tap_action == "continue_reading" then
-    table.insert(context_menu_buttons, 1, { {
-      text = _("List chapters"),
-      callback = function()
-        local onReturnCallback = function()
-          self:fetchAndShow(self.current_playlist, nil, { hideTopClose = self.hide_top_close })
-        end
-
-        Trapper:wrap(function()
-          if ChapterListing:fetchAndShow(manga, onReturnCallback, true) then
-            self:onClose(true)
-          end
-        end)
-      end
-    } })
-  end
-
   if self.current_playlist == nil then
     table.insert(context_menu_buttons, {
       {
-        text = _("Remove from Library"),
+        text = Icons.FA_TRASH .. " " .. _("Remove from Library"),
         callback = function()
           UIManager:close(dialog_context_menu)
           self:_handleRemoveFromLibrary(manga)
@@ -672,7 +673,7 @@ function LibraryView:onContextMenuChoice(item)
   else
     table.insert(context_menu_buttons, {
       {
-        text = _("Remove from Playlist"),
+        text = Icons.FA_TRASH .. " " .. _("Remove from Playlist"),
         callback = function()
           UIManager:close(dialog_context_menu)
           self:_handleRemoveFromPlaylist(manga)
