@@ -1,3 +1,10 @@
+## [1.43.10](https://github.com/yuuki-kagura/rakuyomi/compare/v1.43.9...v1.43.10) (2026-12-10)
+
+
+### Bug Fixes
+
+* return to the previous folder after leaving the reader ([#17](https://github.com/yuuki-kagura/rakuyomi/issues/17)) ([a6bdfdc](https://github.com/yuuki-kagura/rakuyomi/commit/a6bdfdcc9fc1906228f34ea3079a2e50b210441e))
+
 ## [1.43.9](https://github.com/yuuki-kagura/rakuyomi/compare/v1.43.8...v1.43.9) (2026-11-24)
 
 
