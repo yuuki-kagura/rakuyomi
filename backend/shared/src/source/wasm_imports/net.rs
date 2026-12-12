@@ -526,9 +526,9 @@ pub fn get_status_code(
     }
     .context("request is not in sent state")?;
 
-    let status_code = response.status_code.as_u16() as i64;
+    let status_code = response.status_code.as_u16() as i32;
 
-    Ok(wasm_store.store_std_value(Value::from(status_code).into(), None) as i32)
+    Ok(status_code)
 }
 #[aidoku_wasm_function]
 fn json(mut caller: Caller<'_, WasmStore>, request_descriptor_i32: i32) -> Result<i32> {
