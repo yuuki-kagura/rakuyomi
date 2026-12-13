@@ -7,8 +7,11 @@ local OfflineAlertDialog = require("OfflineAlertDialog")
 
 local Backend = require("Backend")
 local CbzDocument = require("extensions/CbzDocument")
-local ErrorDialog = require("ErrorDialog")
+local ConfirmBox = require("ui/widget/confirmbox")
+local TextViewer = require("ui/widget/textviewer")
+local UIManager = require("ui/uimanager")
 local LibraryView = require("LibraryView")
+local StartupErrors = require("StartupErrors")
 local MangaReader = require("MangaReader")
 local Testing = require("testing")
 
@@ -63,15 +66,44 @@ function Rakuyomi:addToMainMenu(menu_items)
 end
 
 function Rakuyomi:showErrorDialog()
-  ErrorDialog:show(
-    _("Oops!") .. _("Rakuyomi encountered an issue while starting up!") .. "\n" ..
-    _("Here are some messages that might help identify the problem:") .. "\n\n" ..
-    Backend.getLogs(),
-    function()
-      Backend.cleanup()
-      Backend.getBackend()
-    end
-  )
+  local logs = Backend.getLogs()
+  local message, can_retry = StartupErrors.explain(logs)
+
+  local dialog
+  local show_details = {
+    text = _("Show details"),
+    callback = function()
+      UIManager:show(TextViewer:new {
+        title = _("Startup log"),
+        text = logs ~= "" and logs or _("No log messages were recorded."),
+      })
+    end,
+  }
+
+  if can_retry then
+    dialog = ConfirmBox:new {
+      text = message,
+      icon = "notice-warning",
+      ok_text = _("Retry"),
+      ok_callback = function()
+        Backend.cleanup()
+        Backend.getBackend()
+      end,
+      cancel_text = _("Close"),
+      other_buttons = { { show_details } },
+    }
+  else
+    -- retrying cannot fix these, so only offer the details
+    dialog = ConfirmBox:new {
+      text = message,
+      icon = "notice-warning",
+      ok_text = show_details.text,
+      ok_callback = show_details.callback,
+      cancel_text = _("Close"),
+    }
+  end
+
+  UIManager:show(dialog)
 end
 
 ---@class OpenOptions

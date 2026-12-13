@@ -44,6 +44,10 @@ pub async fn pick_listener() -> Result<ResolvedListener> {
         .unwrap_or_else(|_| PathBuf::from(DEFAULT_UNIX_SOCKET_PATH));
 
     let _ = std::fs::remove_file(&path).inspect_err(|e| {
+        // no leftover socket from a previous run is the normal case
+        if e.kind() == std::io::ErrorKind::NotFound {
+            return;
+        }
         warn!(
             "could not remove existing socket path {}: {}",
             path.display(),
