@@ -38,7 +38,15 @@ function AndroidServer:request(request)
   if request.body then
     request_table.source = ltn12.source.string(request.body)
   end
-  local ok, status = socket_http.request(request_table)
+  -- socket.http on the pinned LuaSocket reads _M.TIMEOUT, not reqt.timeout,
+  -- so the per-request value only lands here; restore it whatever comes back.
+  local previous_timeout = socket_http.TIMEOUT
+  socket_http.TIMEOUT = request.timeout_seconds or 60
+  local call_ok, ok, status = pcall(socket_http.request, request_table)
+  socket_http.TIMEOUT = previous_timeout
+  if not call_ok then
+    error(ok, 0)
+  end
 
   if not ok then
     return {
@@ -56,6 +64,16 @@ end
 
 function AndroidServer:getLogBuffer()
   return self.logBuffer
+end
+
+--- Whether the companion service answers a health check.
+--- @return boolean
+function AndroidServer:isAlive()
+  local ok, resp = pcall(function()
+    return self:request({ path = "/health-check", timeout_seconds = 1 })
+  end)
+
+  return ok and resp ~= nil and resp.type == "RESPONSE"
 end
 
 function AndroidServer:stop()

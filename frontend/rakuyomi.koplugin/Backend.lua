@@ -213,6 +213,14 @@ function Backend.initialize()
     return true, nil
   end
 
+  -- Retire the handle we are about to replace: the child may have exited
+  -- already, and dropping the reference without stopping it leaves a zombie.
+  if Backend.server ~= nil then
+    pcall(function()
+      Backend.server:stop()
+    end)
+  end
+
   -- Starting the server forks the binary: a missing / broken binary or a
   -- failed spawn raises, and letting that escape would take KOReader down
   -- with it. Surface it as a normal startup failure instead.
@@ -287,7 +295,7 @@ end
 
 ---@return boolean
 function Backend.running()
-  return Backend.server ~= nil and Backend.server:isAlive()
+  return Backend.server ~= nil and (Backend.server.isAlive == nil or Backend.server:isAlive())
 end
 
 --- @class SourceInformation
