@@ -19,6 +19,9 @@ local format_languages = require("utils/formatLanguages")
 local langNames = require("utils/languageNames")
 ---@diagnostic disable-next-line: different-requires
 local util = require("util")
+local T = require("ffi/util").template
+local InfoMessage = require("ui/widget/infomessage")
+local ConfirmBox = require("ui/widget/confirmbox")
 
 local DGENERIC_ICON_SIZE = G_defaults:readSetting("DGENERIC_ICON_SIZE")
 local Font = require("ui/font")
@@ -386,6 +389,28 @@ function AvailableSourcesListing:patchTitleBar()
     }
   end
 
+  local outdated_count = #self:findOutdatedSources()
+  if outdated_count > 0 then
+    buttons[#buttons + 1] = VerticalGroup:new {
+      Button:new {
+        text = Icons.FA_ARROW_UP .. " " .. outdated_count,
+        face = SMALL_FONT_FACE,
+        bordersize = 0,
+        enabled = true,
+        width = left_icon_size,
+        height = left_icon_size,
+        text_font_size = 16,
+        text_font_bold = false,
+        callback = function()
+          self:updateAllSources()
+        end,
+      },
+      VerticalSpan:new {
+        width = left_icon_size / 2,
+      },
+    }
+  end
+
   -- Insert the filter buttons on the left side of the title bar. When the
   -- menu has no left icon, the close button lives at [2], so we must insert
   -- instead of replacing it. The buttons must be grouped in a single widget:
@@ -528,6 +553,96 @@ function AvailableSourcesListing:installSourceWithLanguages(source_information, 
   end)
 end
 
+--- Returns the available sources that are installed in an older version,
+--- ignoring the language/repository filters so every update is found.
+--- @private
+--- @return SourceInformation[]
+function AvailableSourcesListing:findOutdatedSources()
+  local installed_by_key = {}
+  for __, src in ipairs(self.installed_sources) do
+    installed_by_key[src.id .. "@" .. (src.source_of_source or "")] = src
+  end
+
+  local outdated, seen = {}, {}
+  for __, src in ipairs(self.available_sources) do
+    local key = src.id .. "@" .. (src.source_of_source or "")
+    local installed = installed_by_key[key]
+    -- source lists can publish the same source twice; count and install it once
+    if installed and not seen[key] and version_less(installed.version, src.version) then
+      seen[key] = true
+      outdated[#outdated + 1] = src
+    end
+  end
+  return outdated
+end
+
+--- Installs the latest version of every outdated source, one at a time.
+--- Sources that ask for a language selection (multi-language keiyoushi APKs)
+--- are skipped and must be updated by tapping them.
+--- @private
+function AvailableSourcesListing:updateAllSources()
+  Trapper:wrap(function()
+    local outdated = self:findOutdatedSources()
+    local updated, failed = 0, {}
+    -- multi-language APK entries are `<package>:<lang>`; once one asks for a
+    -- language choice, skip its siblings instead of downloading the APK again
+    local needs_selection = {}
+    local function package_of(src)
+      return src.id:match("^[^:]+") .. "@" .. (src.source_of_source or "")
+    end
+
+    for i, src in ipairs(outdated) do
+      if needs_selection[package_of(src)] then
+        failed[#failed + 1] = src.name .. ": " .. _("tap it to choose languages")
+        goto continue
+      end
+      local response = LoadingDialog:showAndRun(
+        T(_("Updating %1 (%2/%3)..."), src.name, i, #outdated),
+        function() return Backend.installSource(src.id, src.source_of_source, nil) end
+      )
+
+      if response.type == 'ERROR' then
+        failed[#failed + 1] = src.name .. ": " .. tostring(response.message)
+      elseif response.body.type == 'selection_required' then
+        needs_selection[package_of(src)] = true
+        failed[#failed + 1] = src.name .. ": " .. _("tap it to choose languages")
+      else
+        updated = updated + 1
+      end
+      ::continue::
+    end
+
+    local text = T(_("Updated %1 of %2 sources."), updated, #outdated)
+    if #failed > 0 then
+      text = text .. "\n\n" .. _("Not updated:") .. "\n" .. table.concat(failed, "\n")
+    end
+    self:refreshInstalledSources(text)
+  end)
+end
+
+--- Reloads the installed sources after an update and shows `summary`. If the
+--- reload fails, offers a retry that only reloads, without reinstalling.
+--- @private
+--- @param summary string
+function AvailableSourcesListing:refreshInstalledSources(summary)
+  local response = Backend.listInstalledSources()
+  if response.type ~= 'ERROR' then
+    self.installed_sources = response.body
+    self:patchTitleBar()
+    self:updateItems()
+    UIManager:show(InfoMessage:new { text = summary })
+    return
+  end
+
+  UIManager:show(ConfirmBox:new {
+    text = summary .. "\n\n" .. _("Could not refresh the source list:") .. "\n" .. tostring(response.message),
+    ok_text = _("Retry"),
+    ok_callback = function()
+      self:refreshInstalledSources(summary)
+    end,
+  })
+end
+
 --- Asks which languages of a multi-source keiyoushi APK to install, then
 --- installs the selection.
 ---
@@ -628,6 +743,7 @@ function AvailableSourcesListing:refreshAfterInstall(source_information)
   end
 
   self.installed_sources = installed_sources_response.body
+  self:patchTitleBar()
 
   Testing:emitEvent("source_installed", {
     source = source_information
