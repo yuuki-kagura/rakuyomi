@@ -190,7 +190,10 @@ function SourceSettings:init()
     -- values of the wrong type (e.g. a boolean leftover from when the
     -- setting used to be a switch) would crash the value widget.
     local stored_value = self.stored_settings[def.key]
-    local value = stored_value_matches(def, stored_value) and stored_value or def.default
+    local value = stored_value
+    if not stored_value_matches(def, stored_value) then
+      value = def.default
+    end
 
     local setting_item = SettingItem:new {
       show_parent = self,
