@@ -227,10 +227,14 @@ function TrackingMenu.openTrackingServiceActions(manga, service, on_pull_complet
 end
 
 function TrackingMenu.openTrackingSearch(manga, service, on_pull_completed)
+  -- library titles may be renamed by the user; trackers know the source's title
+  local details = Backend.cachedMangaDetails(nil, manga.source.id, manga.id)
+  local search_title = details.type ~= 'ERROR' and details.body and details.body[1] and details.body[1].title
+    or manga.title
   local input_dialog
   input_dialog = InputDialog:new {
     title = _("Search tracker title"),
-    input = manga.title,
+    input = search_title,
     input_hint = TrackingServices.getLabel(service),
     description = _("Search for a matching manga entry to link with this title."),
     buttons = {

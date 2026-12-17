@@ -122,6 +122,10 @@ pub fn routes() -> Router<State> {
         .route(
             "/mangas/{source_id}/{manga_id}/viewer",
             post(set_manga_viewer),
+        )
+        .route(
+            "/mangas/{source_id}/{manga_id}/title",
+            post(set_manga_custom_title),
         );
 
     #[cfg(target_os = "android")]
@@ -948,6 +952,21 @@ async fn set_manga_viewer(
     }
 
     usecases::set_manga_viewer(&database, manga_id, body.viewer).await?;
+
+    Ok(Json(()))
+}
+
+#[derive(Deserialize)]
+struct SetCustomTitleBody {
+    title: Option<String>,
+}
+
+async fn set_manga_custom_title(
+    StateExtractor(State { database, .. }): StateExtractor<State>,
+    Path(params): Path<MangaChaptersPathParams>,
+    Json(body): Json<SetCustomTitleBody>,
+) -> Result<Json<()>, AppError> {
+    usecases::set_manga_custom_title(&database, MangaId::from(params), body.title).await?;
 
     Ok(Json(()))
 }

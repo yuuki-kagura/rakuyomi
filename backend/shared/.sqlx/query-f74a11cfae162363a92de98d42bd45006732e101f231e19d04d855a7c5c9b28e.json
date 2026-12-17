@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n            SELECT\n                n.id,\n                n.source_id,\n                n.manga_id,\n                n.chapter_id,\n                mi.title AS manga_title,\n                md.cover_url AS manga_cover,\n                md.status AS manga_status,\n                ci.title AS chapter_title,\n                ci.chapter_number,\n                n.created_at\n            FROM\n                notifications n\n            LEFT JOIN manga_informations mi\n                ON mi.manga_id = n.manga_id AND mi.source_id = n.source_id\n            LEFT JOIN manga_details md\n                ON md.id = n.manga_id AND md.source_id = n.source_id\n            LEFT JOIN chapter_informations ci\n                ON ci.manga_id = n.manga_id AND ci.source_id = n.source_id AND ci.chapter_id = n.chapter_id\n            WHERE\n                n.is_read = 0\n            ORDER BY\n                n.created_at DESC\n            ",
+  "query": "\n            SELECT\n                n.id,\n                n.source_id,\n                n.manga_id,\n                n.chapter_id,\n                COALESCE(ms.custom_title, mi.title) AS manga_title,\n                md.cover_url AS manga_cover,\n                md.status AS manga_status,\n                ci.title AS chapter_title,\n                ci.chapter_number,\n                n.created_at\n            FROM\n                notifications n\n            LEFT JOIN manga_informations mi\n                ON mi.manga_id = n.manga_id AND mi.source_id = n.source_id\n            LEFT JOIN manga_state ms\n                ON ms.manga_id = n.manga_id AND ms.source_id = n.source_id\n            LEFT JOIN manga_details md\n                ON md.id = n.manga_id AND md.source_id = n.source_id\n            LEFT JOIN chapter_informations ci\n                ON ci.manga_id = n.manga_id AND ci.source_id = n.source_id AND ci.chapter_id = n.chapter_id\n            WHERE\n                n.is_read = 0\n            ORDER BY\n                n.created_at DESC\n            ",
   "describe": {
     "columns": [
       {
@@ -51,12 +51,7 @@
         "name": "manga_title",
         "ordinal": 4,
         "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "manga_informations",
-            "name": "title"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "name": "manga_cover",
@@ -130,5 +125,5 @@
       false
     ]
   },
-  "hash": "1c8785f22e9da6b8e30dcd5cab74c1958defac769d8c243fabe91abaf5368637"
+  "hash": "f74a11cfae162363a92de98d42bd45006732e101f231e19d04d855a7c5c9b28e"
 }
