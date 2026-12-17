@@ -1010,6 +1010,18 @@ function Backend.setSettings(settings)
   })
 end
 
+--- Tells the backend what is being read, for the Discord status relay.
+--- Does nothing unless a relay URL is set in the settings.
+---@param presence { manga: string?, chapter: string?, source: string?, cover_url: string? }|nil nil clears the status
+--- @return SuccessfulResponse<nil>|ErrorResponse
+function Backend.setDiscordPresence(presence)
+  return Backend.requestJson({
+    path = "/discord-presence",
+    method = "POST",
+    body = presence or rapidjson.object({}),
+  })
+end
+
 --- @class TestProxyResponse: { ok: boolean, message: string }
 --- Tests whether a proxy URL is reachable.
 --- @param proxy_url string

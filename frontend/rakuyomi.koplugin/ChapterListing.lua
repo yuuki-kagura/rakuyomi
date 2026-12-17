@@ -1080,8 +1080,18 @@ function ChapterListing:openChapterOnReader(chapter, download_job, on_opened)
       )
     end)
 
+    local chapter_label = chapter.chapter_num and (_("Ch.") .. " " .. chapter.chapter_num) or nil
+    if chapter.title and chapter.title ~= "" then
+      chapter_label = chapter_label and (chapter_label .. " · " .. chapter.title) or chapter.title
+    end
     --- Manga is shown to user here.
     MangaReader:show({
+      discord_presence = {
+        manga = self.manga.title,
+        chapter = chapter_label,
+        source = self.manga.source.name,
+        cover_url = self.manga.manga_cover,
+      },
       path = manga_path,
       on_end_of_book_callback = onEndOfBookCallback,
       on_beginning_of_book_callback = onBeginningOfBookCallback,

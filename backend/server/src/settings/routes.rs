@@ -15,6 +15,7 @@ pub fn routes() -> Router<State> {
         .route("/settings", put(update_settings))
         .route("/settings/mount-tmpfs", post(mount_tmpfs))
         .route("/settings/test-proxy", post(test_proxy))
+        .route("/discord-presence", post(update_discord_presence))
         .route(
             "/settings/tracking/validate",
             post(validate_tracking_settings),
@@ -170,6 +171,17 @@ async fn test_proxy(
         })),
         Err(e) => Err(AppError::Other(anyhow::anyhow!("proxy test failed: {e}"))),
     }
+}
+
+async fn update_discord_presence(
+    StateExtractor(State { settings, .. }): StateExtractor<State>,
+    Json(presence): Json<usecases::DiscordPresence>,
+) -> Json<()> {
+    let relay_url = settings.lock().await.discord_presence_url.clone();
+    if let Some(relay_url) = relay_url {
+        usecases::send_discord_presence(&relay_url, presence);
+    }
+    Json(())
 }
 
 #[derive(Deserialize)]

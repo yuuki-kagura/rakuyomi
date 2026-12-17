@@ -484,6 +484,18 @@ Settings.setting_value_definitions = {
     }
   },
   {
+    'discord_presence_url',
+    {
+      type = 'string',
+      title = _("Discord status relay"),
+      placeholder = 'http://192.168.1.20:6473',
+      validate = function(value)
+        return value == nil or value == '' or value:match('^https?://[^/]') ~= nil
+      end,
+      validate_error = _("Relay URL must look like http://KEY@192.168.1.20:6473"),
+    }
+  },
+  {
     nil,
     { type = 'divider', title = _("Sync & Updates") }
   },
